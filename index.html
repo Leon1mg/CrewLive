@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>CrewLive</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; background: #0f0f0f; color: #eee; }
+    h1 { color: #00ff9d; }
+    button { background: #00ff9d; color: #000; border: none; padding: 12px 24px; font-size: 16px; border-radius: 8px; cursor: pointer; margin: 8px; }
+    button:hover { opacity: 0.9; }
+    .card { background: #1a1a1a; padding: 16px; border-radius: 12px; margin: 12px 0; }
+    .live { border-left: 4px solid #00ff9d; }
+    .note { color: #888; font-size: 14px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>CrewLive</h1>
+  <p>Sieh, wer aus deiner Crew gerade trainiert und wie weit sie schon sind.</p>
+
+  <div id="auth">
+    <button onclick="location.href='/auth'">Mit Hevy verbinden</button>
+  </div>
+
+  <div id="app" style="display:none;">
+    <button onclick="startLive()">Live starten</button>
+    <button onclick="endLive()" style="background:#ff5555;color:#fff;">Beenden</button>
+    <h2>Aktuell trainierende Crew</h2>
+    <div id="sessions"></div>
+    <p class="note">Hinweis: Aktuell manuell starten. Idealerweise könnte CrewLive später automatisch erkennen, wenn du in Hevy eine Routine oder ein Workout startest.</p>
+  </div>
+
+  <script>
+    async function loadSessions() {
+      const res = await fetch('/api/live');
+      const data = await res.json();
+      const container = document.getElementById('sessions');
+      container.innerHTML = data.sessions.map(s => `
+        <div class="card live">
+          <strong>${s.userName || 'User'}</strong> – ${s.title || 'Training'}<br>
+          Seit ${s.durationMin} Minuten • ${s.progress}
+        </div>
+      `).join('') || '<p>Niemand trainiert gerade.</p>';
+    }
+
+    async function startLive() {
+      const title = prompt('Workout-Titel?', 'Push Day') || 'Training';
+      await fetch('/api/live/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      loadSessions();
+    }
+
+    async function endLive() {
+      await fetch('/api/live/end', { method: 'POST' });
+      loadSessions();
+    }
+
+    fetch('/api/me').then(r => {
+      if (r.ok) {
+        document.getElementById('auth').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        loadSessions();
+        setInterval(loadSessions, 10000);
+      }
+    }).catch(() => {});
+  </script>
+</body>
+</html>
